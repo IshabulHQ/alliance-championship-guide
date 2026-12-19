@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Winter Siege — Deployments | DEM (State 2504)</title>
+<style>
+:root{--bg:#0b1622;--card:#122334;--card2:#0f1e2e;--text:#e8f1f8;--muted:#9db8cc;--accent:#7fd4ff;--accent2:#ffd97f;--border:#24405a}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:linear-gradient(180deg,#08111c,var(--bg) 220px);color:var(--text);line-height:1.5}
+.wrap{max-width:960px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:1.7rem;margin:.2em 0 .1em}h2{font-size:1.2rem;margin:1.4em 0 .5em;color:var(--accent)}
+.sub{color:var(--muted);margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;margin:14px 0}
+.timeline{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.phase{background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:10px}
+.phase b{display:block;color:var(--accent2);font-size:.85rem;text-transform:uppercase;letter-spacing:.04em}
+.phase span{font-size:.92rem}
+ul{margin:.4em 0;padding-left:1.2em}
+.controls{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+input,select{background:var(--card2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-size:1rem}
+input{flex:1 1 220px}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--border);font-size:.96rem}
+th{background:var(--card2);color:var(--accent);font-size:.82rem;text-transform:uppercase;letter-spacing:.04em}
+tr:last-child td{border-bottom:none}
+.ratio{font-variant-numeric:tabular-nums;white-space:nowrap}
+.tbd{color:var(--accent2)}
+.counts{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:var(--card2);border:1px solid var(--border);border-radius:999px;padding:6px 12px;font-size:.92rem}
+.empty{color:var(--muted);padding:16px;text-align:center}
+footer{color:var(--muted);font-size:.88rem;margin-top:28px}
+@media(max-width:560px){th:nth-child(4),td:nth-child(4){display:none}h1{font-size:1.4rem}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>❄️ Winter Siege — Deployments</h1>
+<p class="sub">DEM · Whiteout Survival · State 2504 · Monthly event (every 4 weeks)</p>
+<p>Find your name below for your <b>troop ratio</b> and your assigned <b>castle / stronghold</b>. Not listed? Use the default ratio <b>50/20/30</b> (Infantry / Lancer / Marksman) and ask an R4/R5 for your castle.</p>
+</header>
+
+<section>
+<h2>Event phases (UTC)</h2>
+<div class="timeline">
+<div class="phase"><b>Mon–Tue</b><span>Preview — read rules &amp; map</span></div>
+<div class="phase"><b>Tue 23:00</b><span>Matchmaking — top 20 alliances paired</span></div>
+<div class="phase"><b>Wed–Thu</b><span>Prep — deploy 2 garrison squads</span></div>
+<div class="phase"><b>Friday</b><span>Scout enemy strongholds</span></div>
+<div class="phase"><b>Saturday</b><span>Battle day</span></div>
+<div class="phase"><b>Sunday</b><span>Results &amp; rewards</span></div>
+</div>
+</section>
+
+<section class="card">
+<h2 style="margin-top:0">How to deploy (Wed–Thu prep)</h2>
+<ul>
+<li>Deploy <b>2 garrison squads</b> to your assigned castle / stronghold (see table).</li>
+<li>Use your <b>personal ratio</b> from the table (Inf / Lan / Mar). Not listed → <b>50/20/30</b>.</li>
+<li>Deploy <b>buffed</b>: gem + pet buffs active, best heroes on each squad. Best done right after Bear Trap while buffs are up.</li>
+<li>Do <b>not</b> re-deploy after buffs fade — your garrison keeps the stats it deployed with.</li>
+<li>Castle shows <span class="tbd">TBD</span>? Assignments are set by R4/R5 each cycle — check Discord / ask in leader chat.</li>
+</ul>
+</section>
+
+<section>
+<h2>Castle summary</h2>
+<div class="counts" id="counts"></div>
+</section>
+
+<section>
+<h2>Members</h2>
+<div class="controls">
+<input id="search" type="search" placeholder="Search your name…" aria-label="Search by name">
+<select id="castleFilter" aria-label="Filter by castle"><option value="">All castles</option></select>
+</div>
+<table>
+<thead><tr><th>Member</th><th>Ratio (Inf/Lan/Mar)</th><th>Castle / Stronghold</th><th>Squad</th></tr></thead>
+<tbody id="tbody"></tbody>
+</table>
+<p class="empty" id="empty" hidden>No members match. Check spelling, or use default 50/20/30 and ask an R4/R5.</p>
+</section>
+
+<footer>Ratios from the <a href="https://ishabulhaque.com/alliance-championship-guide/" style="color:var(--accent)">Alliance Championship guide</a>. Castle assignments updated each Winter Siege cycle by R4/R5.</footer>
+</div>
+
+<script>
+/* ============================================================
+   EDIT ME EACH CYCLE — Winter Siege assignments
+   ------------------------------------------------------------
+   This MEMBERS array is the ONLY thing to edit each cycle.
+   For each member set:
+     castle: assigned castle/stronghold name
+             (e.g. "Castle 1", "Stronghold A")
+             Leave "TBD — set by R4/R5" until R4/R5 assign.
+     squad:  "1", "2", or "1+2" — which garrison squad(s)
+             go to that castle. Leave "TBD" until assigned.
+   ratio:  personal Inf/Lan/Mar ratio from the AC guide.
+           Only change if the AC guide row changes.
+   Add new members as new objects; remove leavers.
+   Next cycle: Jan 4–9, 2027 (prep Wed Jan 6).
+   ============================================================ */
+const MEMBERS = [
+  {
+    "name": "FURY",
+    "ratio": "50/20/30",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "Suika",
+    "ratio": "60/20/20",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "Coachdr14",
+    "ratio": "20/50/30",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "UNIFAC",
+    "ratio": "40/10/50",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "ЭКСКЛЮЗИВ",
+    "ratio": "60/20/20",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "ROMA",
+    "ratio": "50/20/30",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "Lordess Laurine",
+    "ratio": "40/10/50",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "JtDaSnOwMaN",
+    "ratio": "60/20/20",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "_Curlyfries_",
+    "ratio": "40/10/50",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "Aura Wind",
+    "ratio": "40/10/50",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "Lunaria",
+    "ratio": "50/20/30",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "Mirror",
+    "ratio": "50/20/30",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "Mega Raichu",
+    "ratio": "40/20/40",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "M A H",
+    "ratio": "60/20/20",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "PATON",
+    "ratio": "60/10/30",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "Vivian",
+    "ratio": "60/20/20",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "Beytobabaa",
+    "ratio": "50/20/30",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "The Original",
+    "ratio": "50/20/30",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "Aurora Chief",
+    "ratio": "60/10/30",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "Don_Carleon_",
+    "ratio": "60/20/20",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "nelle",
+    "ratio": "50/20/30",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "Mari",
+    "ratio": "50/10/40",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "Hanbo_79",
+    "ratio": "50/20/30",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "#2364Frosty",
+    "ratio": "60/20/20",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "Ambon",
+    "ratio": "50/20/30",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "Nurillo",
+    "ratio": "40/20/40",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "Hexyra",
+    "ratio": "33/33/34",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "Cool boss",
+    "ratio": "40/10/50",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "Mister River",
+    "ratio": "50/10/40",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "Krusty40",
+    "ratio": "60/10/30",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "°°ESMERALDA°°",
+    "ratio": "40/40/20",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "Dantacabras",
+    "ratio": "50/20/30",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "arif1975",
+    "ratio": "40/10/50",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "Zaize",
+    "ratio": "33/33/34",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "Chris",
+    "ratio": "50/10/40",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "Rotor~",
+    "ratio": "45/20/35",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "Big Pish",
+    "ratio": "40/40/20",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "Zaider",
+    "ratio": "40/10/50",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "Lord Day",
+    "ratio": "50/10/40",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "Captain Sanchez",
+    "ratio": "60/20/20",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "AirsideOps",
+    "ratio": "60/20/20",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "Zaider III",
+    "ratio": "40/20/40",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "Chief308",
+    "ratio": "30/40/30",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "Zaider IV",
+    "ratio": "40/20/40",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "Lord Iron",
+    "ratio": "70/10/20",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "Kazik0000",
+    "ratio": "33/33/34",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "Rosa Gb",
+    "ratio": "40/20/40",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "Stylez",
+    "ratio": "50/30/20",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "One Kill",
+    "ratio": "33/33/34",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "Asta",
+    "ratio": "33/33/34",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "JoOdY シ",
+    "ratio": "50/20/30",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "LordJP4265",
+    "ratio": "50/10/40",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "Cynmyn@ICHTHYS",
+    "ratio": "40/20/40",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "Miss Voldemort",
+    "ratio": "50/20/30",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  },
+  {
+    "name": "Omega 1",
+    "ratio": "50/20/30",
+    "castle": "TBD — set by R4/R5",
+    "squad": "TBD"
+  }
+];
+
+const tbody=document.getElementById('tbody');
+const search=document.getElementById('search');
+const filter=document.getElementById('castleFilter');
+const counts=document.getElementById('counts');
+const empty=document.getElementById('empty');
+
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function isTbd(v){return /^TBD/i.test(String(v));}
+
+function renderCounts(){
+  const by={};
+  MEMBERS.forEach(m=>{by[m.castle]=(by[m.castle]||0)+1;});
+  counts.innerHTML=Object.keys(by).sort().map(c=>
+    '<span class="chip">'+esc(c)+': <b>'+by[c]+'</b></span>').join('')
+    +'<span class="chip">Total: <b>'+MEMBERS.length+'</b></span>';
+}
+function renderFilter(){
+  const castles=[...new Set(MEMBERS.map(m=>m.castle))].sort();
+  castles.forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=c;filter.appendChild(o);});
+}
+function render(){
+  const q=search.value.trim().toLowerCase();
+  const c=filter.value;
+  const rows=MEMBERS.filter(m=>(!q||m.name.toLowerCase().includes(q))&&(!c||m.castle===c));
+  tbody.innerHTML=rows.map(m=>'<tr><td>'+esc(m.name)+'</td><td class="ratio">'+esc(m.ratio)+'</td><td class="'+(isTbd(m.castle)?'tbd':'')+'">'+esc(m.castle)+'</td><td class="'+(isTbd(m.squad)?'tbd':'')+'">'+esc(m.squad)+'</td></tr>').join('');
+  empty.hidden=rows.length>0;
+}
+search.addEventListener('input',render);
+filter.addEventListener('change',render);
+renderCounts();renderFilter();render();
+</script>
+</body>
+</html>
